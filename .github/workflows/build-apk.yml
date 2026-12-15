@@ -6,6 +6,9 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "ROSTO_LIFE_GitHub_Project-1.zip"
+      - ".github/workflows/build-apk.yml"
 
 jobs:
   build:
@@ -15,52 +18,52 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Show repository files
-        run: |
-          echo "Repository files:"
-          ls -la
-
-      - name: Extract project ZIP
+      - name: Find and extract project ZIP
         shell: bash
         run: |
           set -euo pipefail
 
-          ZIP_FILE=$(find . -type f -iname 'ROSTO_LIFE_GitHub_Project.zip' -print -quit)
+          ZIP_FILE="ROSTO_LIFE_GitHub_Project-1.zip"
 
-          if [ -n "$ZIP_FILE" ]; then
-            echo "Found ZIP: $ZIP_FILE"
-            mkdir -p project
-            unzip -oq "$ZIP_FILE" -d project
-            PROJECT_DIR=$(dirname "$(find project -name settings.gradle -print -quit)")
-          elif [ -f "settings.gradle" ] || [ -f "settings.gradle.kts" ]; then
-            echo "Gradle project already exists in repository root."
-            PROJECT_DIR="."
-          else
-            echo "ERROR: Project ZIP was not found!"
-            echo "Upload ROSTO_LIFE_GitHub_Project.zip to the main branch."
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "Available ZIP files:"
+            find . -maxdepth 2 -iname "*.zip"
+            echo "ERROR: ZIP file not found!"
             exit 1
           fi
 
-          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/settings.gradle" ]; then
-            echo "ERROR: settings.gradle not found."
+          mkdir -p extracted
+          unzip -q "$ZIP_FILE" -d extracted
+
+          SETTINGS=$(find extracted -type f \( \
+            -name settings.gradle -o \
+            -name settings.gradle.kts \
+          \) | head -n 1)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: settings.gradle not found!"
             exit 1
           fi
 
+          PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Set up JDK 17
+          echo "Project found at: $PROJECT_DIR"
+
+      - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
 
       - name: Build APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug
+        run: |
+          chmod +x "$PROJECT_DIR/gradlew" 2>/dev/null || true
+          cd "$PROJECT_DIR"
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
