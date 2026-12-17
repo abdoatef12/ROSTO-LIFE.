@@ -1,25 +1,47 @@
 name: Build APK
+
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Unzip project
         run: unzip -oq "*.zip"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: 8.7
+
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
-      - uses: actions/upload-artifact@v4
+        run: gradle assembleDebug --no-daemon --console=plain > build.log 2>&1
+
+      - name: Extract errors
+        if: failure()
+        run: grep -E "^e: |What went wrong|Execution failed|error:|AAPT|> " build.log | head -60 > errors.txt; cat errors.txt
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build.log
+            errors.txt
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
         with:
           name: ROSTO-LIFE-apk
           path: app/build/outputs/apk/debug/*.apk
