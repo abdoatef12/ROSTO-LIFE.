@@ -28,7 +28,9 @@ jobs:
 
       - name: Extract errors
         if: failure()
-        run: grep -E "^e: |What went wrong|Execution failed|error:|AAPT|> " build.log | head -60 > errors.txt; cat errors.txt
+        run: |
+          grep -E "^e: |What went wrong|Execution failed|error:|AAPT" build.log | head -60 > errors.txt || true
+          cat errors.txt
 
       - name: Upload logs
         if: always()
